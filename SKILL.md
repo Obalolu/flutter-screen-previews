@@ -1,100 +1,117 @@
 ---
 name: flutter-screen-previews
-description: Render and show phone-sized PNGs from real Flutter widgets headlessly. Use when designing, implementing or revising visible Flutter UI, before handing off a screen, and whenever the user requests Flutter device previews.
+description: Render and inspect phone-sized PNGs from real Flutter widgets headlessly via `flutter test`. Use when designing, implementing, or revising visible Flutter UI, before handing off a screen, and whenever the user requests Flutter device previews. Don't use for native platform views (WebView, maps, camera, PDF plugins), full APK / native-plugin E2E runs, or pure non-visual Dart logic.
 ---
 
 # Flutter screen previews
 
-Use Flutter widget tests. For previews, keep emulators, simulators, physical phones and app launches out of the workflow. Never substitute a generated mockup, HTML recreation or old screenshot.
+Render real production widgets inside `flutter test` — no emulator, simulator, physical phone, or app launch. Never substitute a generated mockup, HTML recreation, or stale screenshot.
 
-1. Find the production screen and its normal entry point. Reuse existing test fixtures, font loaders and rendering helpers. Run from the Flutter package containing the screen, identified by its pubspec.yaml. In a monorepo, locate the correct package and use its SDK configuration. Verify the route actually uses the widget you render.
-2. Use a temporary widget test if needed. Pump the production theme, fonts, icons, localization and providers. Supply deterministic sample accounts, prices and content through fakes. Disable real transactions and network side effects. Place a keyed RepaintBoundary around the entire app so navigator overlays and sheets appear. Turn off the debug banner.
-3. Render once as soon as the layout is reviewable. Use 390 × 844 logical pixels by default and export at 2×. Use the user's requested dimensions when specified. Open the screen through its real controls and pump through transitions. Use bounded pumps for ongoing animations.
-4. Open the PNG yourself. Compare it with the design or related screens. Check clipping, missing glyphs, overflow, spacing, typography, contrast, button placement and displayed values. Fix issues and rerender after the last UI edit. Include affected states and a narrow viewport when layout is at risk.
-5. Leave fresh, clearly named PNGs under the Flutter package’s previews/ directory unless the project specifies a different output location. Remove only temporary harness files you created. Preserve existing golden baselines. Show the main previews inline in the final reply using absolute image paths, link additional states, and disclose sample data or missing native surfaces. If capture fails, explain the specific blocker. A headless preview establishes widget appearance only.
+> **References:**
+> - Harness traps & snippets (`FontManifest.json`, `google_fonts`, `.SF Pro Text`, `monospace`, `precacheImage`, keyboard `viewInsets`, native DPR, mid-animation frames, `PREVIEW_DIR`): [`references/harness-recipes.md`](references/harness-recipes.md)
+> - Visual memory, freshness hashes, approvals & index templates: [`references/visual-memory.md`](references/visual-memory.md)
+> - Runnable zero-dependency example & reusable helper: [`example/test/preview_harness.dart`](example/test/preview_harness.dart) and [`example/test/preview_test.dart`](example/test/preview_test.dart)
 
-## Project visual memory
+## Decision tree
 
-Before designing or editing UI, locate the project's preview folder. Follow project conventions first, then reuse an existing repository or package previews/ folder. Default to the Flutter package's previews/. Keep references within the current project. Search INDEX.md, history/ notes and existing PNG names by feature, state and UI pattern. Open the closest one to three images, including comparable screens from other features. Prefer explicitly approved references. Check current source for stale captures and follow the latest user directions and design specs. When revising an existing screen with no usable reference, capture its current state before editing if practical.
+- **Need PNGs of Flutter widgets/screens during coding or review (CLI/agent)?** → Use this skill (`flutter test`).
+- **Need an interactive browser workbench for humans while editing isolated widgets?** → Use `flutter widget-preview` (runs on Flutter Web; throws on `dart:io`, `dart:ffi`, and native plugins).
+- **Need a running Android APK, native plugins, platform views, or real Impeller GPU output?** → Use `flutter-ghost-device` (`apksim`) or a physical device/emulator.
 
-Compare hierarchy, typography, spacing, controls and interaction states with these references. Reuse the production components responsible for approved patterns. Preserve intentional differences. Compare before and after at matching viewport, inset, theme and state. Mention meaningful differences or unresolved inconsistencies in the handoff.
+## Workflow
 
-Save each reviewed render in a unique history/<feature>/<screen>/<run>/ folder with a descriptive filename including state, theme, viewport and bottom inset. Adapt the recipe path for the project. Keep previous versions intact. Add a short REVIEW.md beside the PNGs with relative links, UTC date, source widget and path, revision and local edits, fixture, scale, theme, locale, insets, searchable component tags, reference links and relevant decisions. Add a relative link to the run in previews/INDEX.md, preserving existing entries. Use explicit user approval to mark a particular version approved. Otherwise label it unreviewed. Record requested corrections on rejected versions so future agents skip them as style examples. Before updating shared indexes, reread them and preserve concurrent edits. Check relative links. Keep sample data anonymous and storage local unless asked to share.
+### 1. Inner loop (fast iterate)
 
-For bottom-anchored controls render both 0 and 34 logical pixels of bottom inset. At test DPR 1 set tester.view.padding and tester.view.viewPadding to FakeViewPadding(bottom: inset) before pumping and register resetPadding and resetViewPadding in tearDown. Check the effective gap is max(inset, design gap) and handle keyboard insets separately.
+1. Locate the production screen, its Flutter package (`pubspec.yaml`), and its normal entry point (verify the route actually renders that widget). Reuse existing test fixtures, font loaders, and render helpers.
+2. Pump the production theme, fonts, icons, localization, and providers with deterministic sample data (fakes, fixed clocks, local images). Disable real network calls and transactions. Wrap the **entire app** in a keyed `RepaintBoundary` so navigator overlays, dialogs, and modal sheets appear. Turn off the debug banner.
+3. Render at `390 × 844` logical pixels (`2×` scale) unless specified otherwise. Open the screen through its real controls and pump through transitions (use bounded pumps for ongoing animations).
+4. **Open each PNG yourself.** Check clipping, missing glyphs/diacritics, overflow, spacing, contrast, typography, shadows, button placement, and displayed values. Fix issues and rerender after the last UI edit.
+5. Keep throwaway iteration fast — skip visual-memory index updates until the screen is ready for handoff.
 
-## Component reuse and review
+### 2. Handoff & visual memory
 
-- Before editing, search previews/COMPONENTS.md and source by role, including shared widgets, theme extensions and equivalent screens. Inspect the closest rendered example and its implementation. Prefer an existing component with the same behavior and accessibility. Respect private feature boundaries. Treat visual similarity as a lead, not proof of shared code.
-- Keep COMPONENTS.md compact. Create it on first use. Index each affected pattern by role, widget symbol, relative source link, representative render and context or exceptions. Link the latest approved example separately from unreviewed candidates. Avoid duplicate rows.
-- Consult previews/DECISIONS.md before choosing styles. Append dated, scoped user decisions with the affected pattern, requested change, reason when supplied, and reference links. Distinguish explicit approvals, corrections and proposals. Supersede older guidance with a link when it changes. Never infer approval from silence.
-- Check freshness before reusing a render. In REVIEW.md record the commit and source fingerprints for the widget, relevant shared styles, assets and fixture when available. Record relative paths and hashes at capture time using git hash-object for each input or SHA-256 outside Git. Keep a reproducible fixture description when removing temporary code. Compare current hashes before reuse. If inputs changed, mark the reference stale. Missing provenance means unknown. Recapture before using stale or unknown images as current-state evidence. Keep approved historical references available for design intent.
-- For revisions reuse a verified current baseline or capture the original before editing, then capture the corrected version under identical conditions. Show the main before/after pair together with concise differences. If an original is unavailable say so. For new screens show the final state and cite the closest reference.
-- Check comparable roles for unintended differences in margins, type, colors, radius, elevation, action placement and interaction states. Verify suspicious differences against layout bounds and actual theme values. Preserve intentional exceptions. Avoid claiming exact measurements from a screenshot alone.
-- Exercise affected states such as populated, loading, empty, error, disabled, selected and retry. Check both supported brightness modes. Stress variable content with realistic long names, localized prices, long translations and increased text scale on a narrow viewport. Use representative combinations and prioritize the changed behavior. Record exactly which variants were rendered and link secondary images. Keep the default review concise.
+Follow [`references/visual-memory.md`](references/visual-memory.md):
+
+1. Before editing an existing screen, check `previews/INDEX.md`, `previews/COMPONENTS.md`, `previews/DECISIONS.md`, and the closest 1–3 PNGs. Check source hashes; capture a fresh baseline if missing or stale.
+2. Save the final reviewed run under `previews/history/<feature>/<screen>/<run>/` with descriptive filenames (state, theme, viewport, top/bottom insets) and a `REVIEW.md` containing source fingerprints (`git hash-object` or SHA-256).
+3. Reread and update `previews/INDEX.md` (and `COMPONENTS.md` / `DECISIONS.md` as needed), preserving concurrent edits. Label renders **unreviewed** unless explicitly approved by the user.
+4. Check `.gitignore` before leaving scratch PNGs under `previews/`. Remove only temporary test harnesses you created; preserve existing golden baselines.
+5. Show the main PNGs inline with absolute paths (before/after pair for revisions), link secondary states, and disclose sample data and unrendered native surfaces. A headless preview establishes widget appearance only.
 
 ## Before sharing any preview
 
-- Enable real shadows before the first pump. Check existing golden helpers for overrides and pass their real-shadow option. Assert shadows remain enabled at capture. Inspect elevation, gradients, blur and rounded edges at full resolution for solid strips, halos and clipped shadows.
-- Load the real font families and weights, icon fonts, local images and SVGs. Wait for image decoding and final paint. Check for fallback boxes, missing currency symbols, substituted fonts, placeholders, broken assets and unintended loading states.
-- Match the target platform, brightness, locale, text scale and safe-area insets. Apply insets once. Check the first and last visible elements, avatar and header crops, keyboard overlap, bottom actions, sheets and scrolling. Start at the intended scroll offset. Capture long screens in separate labeled views instead of losing the top to reveal the bottom.
-- Verify the requested state and selected controls, dismiss incidental focus, tooltips and debug overlays, and wait for animations to finish. For intentional loading or motion states use a fixed frame. Check the saved image dimensions and inspect each final PNG at full size, including the edges.
-- Treat unexpected artifacts as failed previews even when the test passes. Diagnose the harness first. Correct production UI only for confirmed in-scope defects. Rerender and verify before sharing. Never hide defects by editing the PNG, suppressing Flutter errors or changing app styling solely for capture. Label any unavoidable rendering limitation.
+- **Real shadows:** Set `debugDisableShadows = false` before the first pump (restore in `finally`), assert it stays `false`, and inspect cards/sheets for solid shadow blocks or halos.
+- **Real fonts & icons:** Load `FontManifest.json`, SDK `Roboto` + `MaterialIcons`, any `google_fonts` synthetic `Family_weight` names, and platform fallback faces (`CupertinoSystemText`, `CupertinoSystemDisplay`, `.SF Pro Text`, `.AppleSystemUIFont`, `monospace`). Check diacritics and currency symbols at full size.
+- **Decoded images:** Replace network URLs with local fixtures (`flutter_test` returns HTTP 400). Call `precacheImage` inside `tester.runAsync` and pump before capture.
+- **Realistic environment:** Match target platform, both brightness modes, locale, text scale, and **both top and bottom safe areas** (`top: 0, bottom: 0` and `top: 59, bottom: 34`). Test keyboard `viewInsets` separately (`padding.bottom = 0` while keeping `viewPadding.bottom`). Stress narrow viewports (`320 × 844`) and large text scale (`1.5×`) where layout is at risk.
+- **Clean frame & zero errors:** Dismiss incidental focus/tooltips, settle or pick a fixed animation frame, assert `tester.takeException() == null`, verify pixel dimensions, and inspect the final PNG edges. Never edit a PNG, suppress Flutter errors, or alter app styling solely for capture.
 
 ## Capture recipe
 
-Use this inside testWidgets with dart:io, dart:ui as ui, Flutter rendering, material and flutter_test imports. Replace app with the configured application. Set the actual feature, screen, state and theme in the output path. The recipe remounts the app per inset. Recreate disposable providers and reset fixture state, navigation and scroll position each time. For long-lived animations replace pumpAndSettle with bounded pumps and assert the expected frame. Verify the screen-specific control position with tester.getRect or getBottomLeft. A correct PNG size alone cannot verify safe-area behavior.
+Run one `testWidgets` per `(brightness, inset, state)` tuple so overflow and layout failures isolate cleanly. Copy [`example/test/preview_harness.dart`](example/test/preview_harness.dart) for a drop-in `loadPreviewFonts()` + `capturePreview()` helper, or start from this minimal pattern:
 
 ```dart
 const viewport = Size(390, 844);
 const scale = 2.0;
-tester.view.devicePixelRatio = 1;
-tester.view.physicalSize = viewport;
-addTearDown(tester.view.resetPhysicalSize);
-addTearDown(tester.view.resetDevicePixelRatio);
-addTearDown(tester.view.resetPadding);
-addTearDown(tester.view.resetViewPadding);
-final previousShadowSetting = debugDisableShadows;
-debugDisableShadows = false;
-try {
-  final run = await tester.runAsync(() async {
-    final root = Directory('previews/history/feature/screen');
-    await root.create(recursive: true);
-    return root.createTemp('run-');
-  });
-  expect(run, isNotNull);
-  for (final inset in [0, 34]) {
-    final padding = FakeViewPadding(bottom: inset.toDouble());
-    tester.view.viewPadding = padding;
-    tester.view.padding = padding;
-    final key = GlobalKey();
-    await tester.pumpWidget(RepaintBoundary(key: key, child: app));
-    // Repeat the navigation and fixture setup here for each fresh tree.
-    await tester.pumpAndSettle(const Duration(milliseconds: 100), EnginePhase.sendSemanticsUpdate, const Duration(seconds: 5));
-    expect(debugDisableShadows, isFalse);
-    expect(tester.takeException(), isNull);
-    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
-    expect(boundary.size, viewport);
-    final path = await tester.runAsync(() async {
-      final image = await boundary.toImage(pixelRatio: scale);
+
+setUpAll(loadPreviewFonts); // See references/harness-recipes.md or example/test/preview_harness.dart
+
+for (final brightness in Brightness.values) {
+  for (final inset in [
+    (top: 0.0, bottom: 0.0),
+    (top: 59.0, bottom: 34.0),
+  ]) {
+    testWidgets('screen, ${brightness.name}, top${inset.top.round()}-bottom${inset.bottom.round()}', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = viewport;
+      final padding = FakeViewPadding(top: inset.top, bottom: inset.bottom);
+      tester.view.viewPadding = padding;
+      tester.view.padding = padding;
+      tester.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+      final previousShadows = debugDisableShadows;
+      debugDisableShadows = false;
       try {
-        expect(image.width, (viewport.width * scale).ceil());
-        expect(image.height, (viewport.height * scale).ceil());
-        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        final dimensions = '${viewport.width.toInt()}x${viewport.height.toInt()}';
-        final file = File('${run!.path}/state-light-${dimensions}-bottom$inset.png');
-        await file.writeAsBytes(bytes!.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
-        return file.path;
+        final key = GlobalKey();
+        await tester.pumpWidget(RepaintBoundary(key: key, child: app));
+        await tester.pumpAndSettle(
+          const Duration(milliseconds: 100),
+          EnginePhase.sendSemanticsUpdate,
+          const Duration(seconds: 5),
+        );
+        expect(debugDisableShadows, isFalse);
+        expect(tester.takeException(), isNull);
+
+        // Verify top and bottom geometry, not just PNG dimensions.
+        expect(tester.getRect(find.text('Title')).top, greaterThanOrEqualTo(inset.top));
+        final ctaGap = viewport.height - tester.getRect(find.byKey(const ValueKey('primary_cta'))).bottom;
+        expect(ctaGap, inset.bottom > 16 ? inset.bottom : 16);
+
+        final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+        expect(boundary.size, viewport);
+        await tester.runAsync(() async {
+          final image = await boundary.toImage(pixelRatio: scale);
+          try {
+            expect(image.width, (viewport.width * scale).ceil());
+            expect(image.height, (viewport.height * scale).ceil());
+            final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+            final file = File(
+              'previews/screen-${brightness.name}-390x844-top${inset.top.round()}-bottom${inset.bottom.round()}.png',
+            );
+            await file.create(recursive: true);
+            await file.writeAsBytes(bytes!.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+          } finally {
+            image.dispose();
+          }
+        });
       } finally {
-        image.dispose();
+        debugDisableShadows = previousShadows;
       }
     });
-    expect(path, isNotNull);
-    debugPrint('Preview: $path');
   }
-} finally {
-  debugDisableShadows = previousShadowSetting;
 }
 ```
 
-Run `flutter test --no-pub test/your_preview_test.dart` with the project's configured SDK and resolved dependencies. Run multiple preview tests sequentially with `--concurrency=1`.
+Run `flutter test --no-pub test/your_preview_test.dart` (omit `--no-pub` if dependencies aren't resolved yet). Run multiple preview test files sequentially with `--concurrency=1`. Set `PREVIEW_DIR` to redirect outputs or `PREVIEW_DIR=none` for CI geometry-only runs (see `example/test/preview_harness.dart`).
