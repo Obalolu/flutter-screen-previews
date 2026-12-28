@@ -17,6 +17,7 @@ Flutter can already paint a widget to an image in a test. The hard part is every
 ## What the agent does with it
 
 - **Renders the real screen**, with your theme, fonts, icons, providers, and deterministic sample data — `390 × 844` at `2×` unless you ask for something else.
+- **Renders only the themes your app has.** Light and dark if you ship both. If you ship one, it renders that one and doesn't invent the other.
 - **Uses a fast inner loop while iterating**, then looks at the PNG before you do and fixes clipping, overflow, missing letters/diacritics, and bad contrast.
 - **Checks top and bottom safe areas**, testing both zero insets and a notched iPhone (`top: 59`, `bottom: 34`) so headers clear the Dynamic Island and buttons don't float too high above the home indicator.
 - **Stresses layout and overlays**, including narrow `320px` viewports at `1.5×` text scale and full-app `RepaintBoundary` captures so modal bottom sheets and dialogs show up.
@@ -53,7 +54,11 @@ Ask for UI work as you normally would, or name the skill:
 
 > Use flutter-screen-previews to show me the checkout screen, light and dark.
 
-To have it run every time, add this to your `CLAUDE.md` or `AGENTS.md`:
+To have it run without reminders, ask your agent once per project:
+
+> Set up flutter-screen-previews in this project.
+
+It adds one line to your `CLAUDE.md` or `AGENTS.md`, and tells you which file it changed:
 
 ```markdown
 Use the flutter-screen-previews skill for visible UI changes. Show me fresh PNGs before calling a screen done.

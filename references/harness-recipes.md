@@ -216,7 +216,7 @@ Always handle `viewInsets` (keyboard) separately from hardware `padding`/`viewPa
 final previousPlatform = debugDefaultTargetPlatformOverride;
 debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
 
-// Brightness, text scale, and locale
+// Brightness, text scale, and locale. Use dark only if the app ships a dark theme.
 tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
 tester.platformDispatcher.textScaleFactorTestValue = 1.6;
 tester.platformDispatcher.localesTestValue = const [Locale('en', 'US')];

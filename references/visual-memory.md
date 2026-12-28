@@ -72,7 +72,7 @@ Before reusing a capture as current-state evidence:
 - **Source widget:** [`WidgetName`](../../../../lib/path/to/screen.dart)
 - **Git revision:** `<commit-sha>` (plus summary of local edits, or `clean`)
 - **Scale / Viewport / Insets:** 2×, 390×844 logical px, top 0 / bottom 0 and top 59 / bottom 34
-- **Themes / Locale / Text scale:** light & dark, `en`, 1.0 (note narrow or large-text checks)
+- **Themes / Locale / Text scale:** the themes the app ships (for example light & dark, or light only), `en`, 1.0 (note narrow or large-text checks)
 - **Fixture:** deterministic description (or link to kept helper)
 - **Component tags:** `primary-cta`, `book-card`, `bottom-sheet`
 - **References compared:** [baseline](../run-prev/REVIEW.md)
@@ -140,7 +140,7 @@ Append dated, scoped user decisions. Distinguish **approval**, **correction**, a
 
 - **Revisions:** reuse a verified current baseline or capture the original before editing, then capture the corrected version under identical viewport, inset, theme, locale, text scale, and state. Show the main before/after pair together with concise differences. If an original is unavailable, say so explicitly.
 - **New screens:** show the final state and cite the closest reference.
-- **States to exercise:** populated, loading, empty, error, disabled, selected, and retry where affected. Check both supported brightness modes. Stress variable content with realistic long names, localized prices, long translations, and increased text scale on a narrow viewport. Record exactly which variants were rendered and link secondary images.
+- **States to exercise:** populated, loading, empty, error, disabled, selected, and retry where affected. Check every theme the app ships, and don't add one it doesn't have. Stress variable content with realistic long names, localized prices, long translations, and increased text scale on a narrow viewport. Record exactly which variants were rendered and link secondary images.
 
 ## Privacy & Git Hygiene
 

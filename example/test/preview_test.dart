@@ -17,7 +17,8 @@ void main() {
   setUpAll(loadPreviewFonts);
 
   // 1–4. Core matrix: light/dark × no inset vs iPhone Dynamic Island + indicator.
-  for (final brightness in Brightness.values) {
+  // OrderApp ships both themes. List only the ones your app has.
+  for (final brightness in [Brightness.light, Brightness.dark]) {
     for (final insets in [PreviewInsets.zero, PreviewInsets.iphone]) {
       testWidgets('order, ${brightness.name}, ${insets.label}', (tester) async {
         await capturePreview(
