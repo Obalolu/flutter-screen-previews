@@ -14,7 +14,7 @@ Keep rendered UI consistent across sessions without relying on an agent's short-
 1. Search `previews/INDEX.md`, `previews/history/` notes, and PNG filenames by feature, state, and UI pattern.
 2. Search `previews/COMPONENTS.md` and source code by role (shared widgets, theme extensions, equivalent screens). Inspect the closest rendered example and its implementation. Prefer an existing component with the same behavior and accessibility, respecting private feature boundaries. Treat visual similarity as a lead, not proof of shared code.
 3. Consult `previews/DECISIONS.md` before choosing styles.
-4. Open the closest **one to three** PNGs, including comparable screens from other features. Prefer explicitly approved references.
+4. Open the closest **one to three** PNGs, including comparable screens from other features. Prefer explicitly approved references. Start with the `small/` copy when there is one, and open the full-size PNG for fine detail.
 5. Check source freshness (see below). Follow the latest user directions and design specs over older captures.
 6. When revising an existing screen with no usable current reference, capture its current state before editing when practical.
 
@@ -32,6 +32,7 @@ previews/
         └── <screen>/
             └── run-<unique>/
                 ├── <state>-<theme>-<viewport>-top<T>-bottom<B>.png
+                ├── small/  (1× copies, same filenames)
                 └── REVIEW.md
 ```
 
@@ -138,7 +139,7 @@ Append dated, scoped user decisions. Distinguish **approval**, **correction**, a
 
 ## Before / After & State Coverage
 
-- **Revisions:** reuse a verified current baseline or capture the original before editing, then capture the corrected version under identical viewport, inset, theme, locale, text scale, and state. Show the main before/after pair together with concise differences. If an original is unavailable, say so explicitly.
+- **Revisions:** reuse a verified current baseline or capture the original before editing, then capture the corrected version under identical viewport, inset, theme, locale, text scale, state, and filename. Set `PREVIEW_BASELINE` to the earlier run's folder so the harness reports which variants changed and where. Show the main before/after pair together with concise differences. If an original is unavailable, say so explicitly.
 - **New screens:** show the final state and cite the closest reference.
 - **States to exercise:** populated, loading, empty, error, disabled, selected, and retry where affected. Check every theme the app ships, and don't add one it doesn't have. Stress variable content with realistic long names, localized prices, long translations, and increased text scale on a narrow viewport. Record exactly which variants were rendered and link secondary images.
 

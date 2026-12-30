@@ -176,9 +176,66 @@ String? _resolvePreviewDir() {
   };
 }
 
+/// The earlier render to compare with: the same file name in
+/// `PREVIEW_BASELINE` when that is set, otherwise the file about to be replaced.
+({File file, String label}) _resolveBaseline(String outputDir, String fileName) {
+  final dir = Platform.environment['PREVIEW_BASELINE'];
+  if (dir != null && dir.isNotEmpty) {
+    if (!Directory(dir).existsSync()) {
+      throw StateError('PREVIEW_BASELINE does not exist: $dir');
+    }
+    return (file: File('$dir/$fileName'), label: 'baseline');
+  }
+  return (file: File('$outputDir/$fileName'), label: 'last render');
+}
+
+/// Compares decoded pixels and says what changed, in logical pixels, so the
+/// agent knows whether a picture needs opening and where to look.
+Future<String> _describeChange(
+  Uint8List? beforePng,
+  ui.Image after,
+  double scale,
+  String label,
+) async {
+  if (beforePng == null) return 'new, nothing in $label to compare';
+
+  final codec = await ui.instantiateImageCodec(beforePng);
+  final before = (await codec.getNextFrame()).image;
+  try {
+    if (before.width != after.width || before.height != after.height) {
+      return 'changed size since $label';
+    }
+    final a = (await before.toByteData())!.buffer.asUint32List();
+    final b = (await after.toByteData())!.buffer.asUint32List();
+    var changed = 0;
+    var left = after.width, top = after.height, right = 0, bottom = 0;
+    for (var i = 0; i < b.length; i++) {
+      if (a[i] == b[i]) continue;
+      changed++;
+      final x = i % after.width, y = i ~/ after.width;
+      if (x < left) left = x;
+      if (x >= right) right = x + 1;
+      if (y < top) top = y;
+      if (y >= bottom) bottom = y + 1;
+    }
+    if (changed == 0) return 'unchanged since $label';
+    final percent = (changed * 100 / b.length).toStringAsFixed(2);
+    String px(int value) => (value / scale).round().toString();
+    return 'changed $percent% since $label, '
+        'x ${px(left)}-${px(right)}, y ${px(top)}-${px(bottom)}';
+  } finally {
+    before.dispose();
+    codec.dispose();
+  }
+}
+
 /// Renders [app] inside a full-app [RepaintBoundary], verifies layout/shadows,
 /// and saves a PNG under `PREVIEW_DIR` (defaults to `previews/`; set
 /// `PREVIEW_DIR=none` for geometry-only CI runs).
+///
+/// Also saves a 1x copy under `small/` for a cheap first look, and prints
+/// whether the picture changed since the last render, or since the same file in
+/// `PREVIEW_BASELINE` (for example an approved run).
 Future<String?> capturePreview(
   WidgetTester tester, {
   required Widget app,
@@ -250,27 +307,49 @@ Future<String?> capturePreview(
     final outputDir = _resolvePreviewDir();
     if (outputDir == null) return null;
 
-    final savedPath = await tester.runAsync(() async {
-      final image = await boundary.toImage(pixelRatio: scale);
-      try {
-        expect(image.width, (viewport.width * scale).ceil());
-        expect(image.height, (viewport.height * scale).ceil());
+    final saved = await tester.runAsync(() async {
+      final baseline = _resolveBaseline(outputDir, fileName);
+      // Read this first: it may be the file replaced below.
+      final beforePng = baseline.file.existsSync()
+          ? await baseline.file.readAsBytes()
+          : null;
+      Future<void> savePng(ui.Image image, File file) async {
         final png = await image.toByteData(format: ui.ImageByteFormat.png);
-        final file = File('$outputDir/$fileName');
         await file.create(recursive: true);
         await file.writeAsBytes(
           png!.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
         );
-        return file.path;
+      }
+
+      final image = await boundary.toImage(pixelRatio: scale);
+      try {
+        expect(image.width, (viewport.width * scale).ceil());
+        expect(image.height, (viewport.height * scale).ceil());
+        final change = await _describeChange(
+          beforePng,
+          image,
+          scale,
+          baseline.label,
+        );
+        final file = File('$outputDir/$fileName');
+        await savePng(image, file);
+
+        final small = await boundary.toImage();
+        try {
+          await savePng(small, File('$outputDir/small/$fileName'));
+        } finally {
+          small.dispose();
+        }
+        return (path: file.path, change: change);
       } finally {
         image.dispose();
       }
     });
 
-    if (savedPath != null) {
-      debugPrint('Preview: $savedPath');
+    if (saved != null) {
+      debugPrint('Preview: ${saved.path} (${saved.change})');
     }
-    return savedPath;
+    return saved?.path;
   } finally {
     debugDisableShadows = previousShadows;
     debugDefaultTargetPlatformOverride = previousPlatform;

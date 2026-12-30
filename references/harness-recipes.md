@@ -300,3 +300,22 @@ For reusable app test suites, default unset `PREVIEW_DIR` to `null` (so `flutter
 - Assert `expect(tester.takeException(), isNull);` right before calling `toImage()`. Flutter records `RenderFlex overflowed` and layout errors via `FlutterError`, so skipping this check lets broken frames masquerade as passing tests.
 - Run one `testWidgets` per `(brightness, inset, state)` tuple: Flutter only reports an overflow once per `RenderObject`, so separate tests isolate failures cleanly.
 - Keep raw single-variant PNGs inside `previews/history/` for provenance and future comparison. Optionally stitch light/dark or before/after PNGs into a single side-by-side strip (for human handoff or docs) outside the individual variant files.
+
+## 9. Small Copies & Change Reports (Fewer Pictures to Open)
+
+[`capturePreview()`](../example/test/preview_harness.dart) already does both of these. To add them to a project's own harness:
+
+- **Small copy:** from the same `RepaintBoundary`, also save `boundary.toImage(pixelRatio: 1)` as `small/<same name>.png`. At native DPR the boundary is still measured in logical pixels, so `1` is right there too.
+- **Change report:** read the earlier PNG *before* overwriting it, decode it with `ui.instantiateImageCodec`, and compare `toByteData()` pixels with the new image. Print whether it is new, unchanged, or changed, and the changed range in logical pixels. `_describeChange` in the example harness can be copied as is.
+
+```bash
+# Compare with the last render (default)
+flutter test --no-pub test/preview_test.dart
+
+# Compare with an approved run
+PREVIEW_BASELINE=previews/history/order/checkout/run-01 flutter test --no-pub test/preview_test.dart
+```
+
+The comparison is exact, so it needs deterministic data (section 6). A Flutter upgrade or a different machine can change antialiasing and mark every picture as changed; look at them once and capture a new baseline.
+
+For Claude models, an image costs `⌈width / 28⌉ × ⌈height / 28⌉` tokens up to a per-model cap: 1,708 for `780 × 1688` and 434 for `390 × 844`. Other models count differently, but smaller pictures generally cost less or the same.

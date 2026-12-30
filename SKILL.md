@@ -8,7 +8,7 @@ description: Render and inspect phone-sized PNGs from real Flutter widgets headl
 Render real production widgets inside `flutter test` — no emulator, simulator, physical phone, or app launch. Never substitute a generated mockup, HTML recreation, or stale screenshot.
 
 > **References:**
-> - Harness traps & snippets (`FontManifest.json`, `google_fonts`, `.SF Pro Text`, `monospace`, `precacheImage`, keyboard `viewInsets`, native DPR, mid-animation frames, `PREVIEW_DIR`): [`references/harness-recipes.md`](references/harness-recipes.md)
+> - Harness traps & snippets (`FontManifest.json`, `google_fonts`, `.SF Pro Text`, `monospace`, `precacheImage`, keyboard `viewInsets`, native DPR, mid-animation frames, `PREVIEW_DIR`, small copies and `PREVIEW_BASELINE`): [`references/harness-recipes.md`](references/harness-recipes.md)
 > - Visual memory, freshness hashes, approvals & index templates: [`references/visual-memory.md`](references/visual-memory.md)
 > - Runnable zero-dependency example & reusable helper: [`example/test/preview_harness.dart`](example/test/preview_harness.dart) and [`example/test/preview_test.dart`](example/test/preview_test.dart)
 
@@ -41,7 +41,7 @@ If the skill is used in a project that was never set up, finish the UI work firs
 2. Pump the production theme, fonts, icons, localization, and providers with deterministic sample data (fakes, fixed clocks, local images). Disable real network calls and transactions. Wrap the **entire app** in a keyed `RepaintBoundary` so navigator overlays, dialogs, and modal sheets appear. Turn off the debug banner.
 3. Find out which themes the app ships (see [Themes](#themes)) and render only those.
 4. Render at `390 × 844` logical pixels (`2×` scale) unless specified otherwise. Open the screen through its real controls and pump through transitions (use bounded pumps for ongoing animations).
-5. **Open each PNG yourself.** Check clipping, missing glyphs/diacritics, overflow, spacing, contrast, typography, shadows, button placement, and displayed values. Fix issues and rerender after the last UI edit.
+5. **Look at the result yourself**, following [What to open](#what-to-open). Check clipping, missing glyphs/diacritics, overflow, spacing, contrast, typography, shadows, button placement, and displayed values. Fix issues and rerender after the last UI edit.
 6. Keep throwaway iteration fast — skip visual-memory index updates until the screen is ready for handoff.
 
 ### 2. Handoff & visual memory
@@ -53,6 +53,25 @@ Follow [`references/visual-memory.md`](references/visual-memory.md):
 3. Reread and update `previews/INDEX.md` (and `COMPONENTS.md` / `DECISIONS.md` as needed), preserving concurrent edits. Label renders **unreviewed** unless explicitly approved by the user.
 4. Check `.gitignore` before leaving scratch PNGs under `previews/`. Remove only temporary test harnesses you created; preserve existing golden baselines.
 5. Show the main PNGs inline with absolute paths (before/after pair for revisions), link secondary states, and disclose sample data and unrendered native surfaces. A headless preview establishes widget appearance only.
+
+## What to open
+
+Rendering is cheap; opening pictures is not. Every PNG you open is image input the user pays for, and a `390 × 844` screen at 2× costs about four times its 1× copy. Render every variant so the geometry and overflow checks run, but open only what can tell you something new.
+
+`capturePreview()` saves a 1× copy of each picture under `small/` and prints what changed:
+
+```text
+Preview: previews/order-dark-390x844-top0-bottom0.png (unchanged since last render)
+Preview: previews/order-sheet-390x844-top59-bottom34.png (changed 1.82% since last render, x 0-390, y 512-735)
+```
+
+1. **While iterating**, open the `small/` copy of one representative variant. Leave the other themes, insets and sizes until the layout has settled, unless the edit targets them.
+2. **Open the full-size PNG** when the small one looks off, or when the change involves fine detail: diacritics, small text, currency symbols, hairlines, icons, shadows. A small copy can hide a missing underdot, so never clear those from it.
+3. **Skip a picture marked unchanged** only if you already looked at the version it was compared with, or the user approved it. "Unchanged" means the same pixels, not a good screen. If you expected a change, the edit didn't reach this screen: find out why.
+4. **When a changed range covers more than you meant to touch**, look at the rest of it too.
+5. **Before handoff**, open the full-size PNG of each main picture you will show, and at least the small copy of every other new or changed variant.
+
+When revising an approved screen, set `PREVIEW_BASELINE` to that run's folder and keep the filenames the same, so pictures are compared with the approved version instead of the last render. In a project with its own harness, add the same two things (see [`references/harness-recipes.md`](references/harness-recipes.md)).
 
 ## Themes
 
@@ -143,4 +162,4 @@ for (final brightness in modes) {
 }
 ```
 
-Run `flutter test --no-pub test/your_preview_test.dart` (omit `--no-pub` if dependencies aren't resolved yet). Run multiple preview test files sequentially with `--concurrency=1`. Set `PREVIEW_DIR` to redirect outputs or `PREVIEW_DIR=none` for CI geometry-only runs (see `example/test/preview_harness.dart`).
+Run `flutter test --no-pub test/your_preview_test.dart` (omit `--no-pub` if dependencies aren't resolved yet). Run multiple preview test files sequentially with `--concurrency=1`. Set `PREVIEW_DIR` to redirect outputs, `PREVIEW_BASELINE` to compare with an earlier run, or `PREVIEW_DIR=none` for CI geometry-only runs (see `example/test/preview_harness.dart`).

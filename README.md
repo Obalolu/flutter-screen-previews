@@ -19,6 +19,7 @@ Flutter can already paint a widget to an image in a test. The hard part is every
 - **Renders the real screen**, with your theme, fonts, icons, providers, and deterministic sample data — `390 × 844` at `2×` unless you ask for something else.
 - **Renders only the themes your app has.** Light and dark if you ship both. If you ship one, it renders that one and doesn't invent the other.
 - **Uses a fast inner loop while iterating**, then looks at the PNG before you do and fixes clipping, overflow, missing letters/diacritics, and bad contrast.
+- **Doesn't open pictures it doesn't need.** Every picture an agent looks at costs tokens. It starts with a small copy (about a quarter of the tokens on Claude), opens the full-size one for fine detail, and skips screens that haven't changed since it last looked or since you approved them.
 - **Checks top and bottom safe areas**, testing both zero insets and a notched iPhone (`top: 59`, `bottom: 34`) so headers clear the Dynamic Island and buttons don't float too high above the home indicator.
 - **Stresses layout and overlays**, including narrow `320px` viewports at `1.5×` text scale and full-app `RepaintBoundary` captures so modal bottom sheets and dialogs show up.
 - **Remembers across sessions.** Final reviewed renders live in `previews/history/` with source hashes and notes in `REVIEW.md`. Your approvals and corrections go in `previews/DECISIONS.md`, and reusable widgets in `previews/COMPONENTS.md`.
@@ -85,6 +86,8 @@ Set `PREVIEW_DIR=none` to run the same geometry and overflow checks in CI withou
 PREVIEW_DIR=none flutter test test/preview_test.dart
 ```
 
+Each run also saves small copies in `example/previews/small/` and prints which pictures changed since the last run, and where. To compare with an approved run instead, point `PREVIEW_BASELINE` at its folder.
+
 [`preview_harness.dart`](example/test/preview_harness.dart) is a zero-dependency helper you can copy straight into your own project.
 
 ## If a render looks wrong
@@ -108,7 +111,7 @@ Platform views (maps, WebViews, camera, native PDF views), native dialogs, real 
 
 ```text
 SKILL.md                        core workflow and capture recipe the agent reads
-references/harness-recipes.md   deep recipes for fonts, images, insets, motion, and PREVIEW_DIR
+references/harness-recipes.md   deep recipes for fonts, images, insets, motion, PREVIEW_DIR, and change reports
 references/visual-memory.md     INDEX/REVIEW/COMPONENTS/DECISIONS templates and git hygiene
 example/                        zero-dependency app with reusable preview_harness.dart
   test/preview_harness.dart     copy-pasteable font loader, capture helper, and geometry checks
